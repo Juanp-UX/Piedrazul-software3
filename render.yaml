@@ -16,6 +16,11 @@
 #
 # Sustituye https://piedrazul-web.onrender.com por el dominio real que Render
 # asigne al servicio web si es distinto.
+#
+# NO agregar maxShutdownDelaySeconds: Render lo rechaza en el plan free
+# ("max shutdown delay is not supported for free tier services").
+# En free, el apagado ordenado queda en el default de Render (30 s). Keycloak
+# guarda todo en Postgres, asi que un SIGKILL tras ese plazo no corrompe nada.
 # ===========================================================================
 
 databases:
@@ -41,7 +46,6 @@ services:
     dockerContext: .
     healthCheckPath: /healthz
     autoDeployTrigger: "off" # Los deploys los dispara GitHub Actions.
-    maxShutdownDelaySeconds: 30
     envVars:
       - key: PORT
         value: "8080"
@@ -71,7 +75,6 @@ services:
     dockerContext: ./keycloak
     healthCheckPath: /realms/piedrazul
     autoDeployTrigger: "off"
-    maxShutdownDelaySeconds: 120
     envVars:
       - key: PORT
         value: "8080"
@@ -146,7 +149,6 @@ services:
     dockerContext: ./backend
     healthCheckPath: /actuator/health
     autoDeployTrigger: "off"
-    maxShutdownDelaySeconds: 60
     envVars:
       - key: PORT
         value: "8080"
