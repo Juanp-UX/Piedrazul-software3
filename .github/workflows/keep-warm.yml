@@ -1,0 +1,39 @@
+name: Keep warm (free tier)
+
+# Render apaga los web services free tras 15 min sin trafico. Este workflow
+# mantiene los TRES servicios despiertos solo en horario de uso para que la
+# demo no pague arranques en frio (~30-60 s Keycloak, ~40 s API).
+#
+#   13:00-23:59 UTC = 08:00-18:59 hora de Colombia (UTC-5), lun-vie.
+#
+# Con la estrategia de 3-5 dias las 750 h/mes sobran incluso 24/7, asi que
+# este workflow es comodidad, no una necesidad para caber en el free tier.
+# Si dejas los servicios creados mas de una semana, desactivalo: 3 servicios
+# despiertos 11 h/dia durante un mes completo consumen ~726 h de 750 h.
+
+on:
+  schedule:
+    - cron: "*/10 13-23 * * 1-5"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Calentar gateway, API y Keycloak
+        env:
+          WEB_URL: https://piedrazul-web.onrender.com
+          API_URL: https://piedrazul-api.onrender.com
+          KC_URL: https://piedrazul-keycloak.onrender.com
+        run: |
+          # Primero el gateway: su primer request tambien despierta nginx.
+          for u in "$WEB_URL/healthz" "$API_URL/actuator/health" "$KC_URL/realms/piedrazul"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$u" || echo 000)
+            echo "$u -> $code"
+          done

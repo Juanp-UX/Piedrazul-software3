@@ -1,14 +1,25 @@
+server:
+  # Render inyecta PORT. En local el backend sigue escuchando en 8080.
+  port: ${PORT:8080}
+  forward-headers-strategy: native
+
 spring:
   application:
     name: piedrazul
   datasource:
-    url: jdbc:postgresql://localhost:5432/piedrazul
-    username: postgres
-    password: postgres
+    # Variables separadas para poder alimentarlas desde Render (fromDatabase)
+    # sin necesidad de construir una URL JDBC dentro de render.yaml.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:piedrazul}?sslmode=${DB_SSLMODE:prefer}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      # Render Postgres limita las conexiones segun la memoria del plan.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${JPA_DDL_AUTO:update}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -16,24 +27,45 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # Emisor esperado en el claim "iss" (la URL con la que el navegador llega a Keycloak).
+          # Emisor esperado en el claim "iss" (la URL publica con la que el
+          # navegador llega a Keycloak a traves del gateway).
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/piedrazul}
-          # Claves públicas del realm; se separa del issuer por si el backend llega a Keycloak
-          # con otro host (p. ej. "keycloak:8080" dentro de docker compose).
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/piedrazul/protocol/openid-connect/certs}
+          # Claves publicas del realm. En Render se usa la URL publica de
+          # Keycloak (los web services free no reciben trafico por la red
+          # privada); en docker compose se usa la URL interna. El issuer sigue
+          # siendo la URL publica del gateway.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://${KEYCLOAK_INTERNAL_HOST:localhost}:${KEYCLOAK_INTERNAL_PORT:8180}/realms/piedrazul/protocol/openid-connect/certs}
 
 # Cliente administrador del backend: crea las cuentas de acceso al registrar usuarios
 keycloak:
-  server-url: ${KEYCLOAK_SERVER_URL:http://localhost:8180}
+  server-url: ${KEYCLOAK_SERVER_URL:http://${KEYCLOAK_INTERNAL_HOST:localhost}:${KEYCLOAK_INTERNAL_PORT:8180}}
   realm: ${KEYCLOAK_REALM:piedrazul}
   admin:
     client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:piedrazul-backend}
     # Solo para desarrollo local; en cualquier otro entorno define KEYCLOAK_ADMIN_CLIENT_SECRET
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:piedrazul-backend-dev-secret}
 
+# Origenes permitidos por CORS. Con el gateway nginx (mismo origen) no se usa,
+# pero se deja configurable para el despliegue con Static Site + URLs absolutas.
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+# Actuator: Render usa /actuator/health como health check.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
 # Primer administrador (perfil local). La contraseña se define en Keycloak.
 piedrazul:
   bootstrap-admin:
-    enabled: true
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
     login: ${BOOTSTRAP_ADMIN_LOGIN:admin}
     nombre-completo: Administrador Piedra Azul

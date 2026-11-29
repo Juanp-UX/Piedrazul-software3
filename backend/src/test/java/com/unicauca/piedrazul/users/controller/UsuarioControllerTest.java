@@ -1,6 +1,6 @@
 package com.unicauca.piedrazul.users.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.unicauca.piedrazul.auth.SecurityConfig;
 import com.unicauca.piedrazul.auth.security.UsuarioJwtConverter;
 import com.unicauca.piedrazul.shared.RolUsuario;
@@ -43,11 +43,9 @@ class UsuarioControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    // Spring Boot 4 no registra un bean de
-    // com.fasterxml.jackson.databind.ObjectMapper por defecto (usa
-    // tools.jackson.databind.json.JsonMapper), así que @Autowired fallaba
-    // aquí. Lo instanciamos nosotros mismos.
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    // Spring Boot 4 usa Jackson 3 (tools.jackson.*). No se inyecta un
+    // ObjectMapper de Jackson 2, así que se instancia el JsonMapper de Jackson 3.
+    private final JsonMapper objectMapper = JsonMapper.shared();
 
     @MockitoBean
     private IUsuarioService usuarioService;

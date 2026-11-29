@@ -1,0 +1,208 @@
+# ===========================================================================
+# Render Blueprint - stack completo de Piedra Azul (FREE TIER)
+#
+# Un solo Blueprint crea:
+#   - Postgres free (1 GB; expira a los 30 dias, mas que suficiente)
+#   - Keycloak 26 (512 MB, heap fijo)
+#   - Backend Spring Boot (512 MB)
+#   - Gateway nginx + Angular (512 MB)
+#
+# POR QUE CABE EN FREE TIER (ver README):
+#   * 750 horas de instancia gratis al mes por workspace.
+#     3 servicios 24/7 x 5 dias = 360 h  -> sobra margen.
+#     (3 servicios 24/7 durante un mes serian 2160 h: no cabria.)
+#   * Los web services free no reciben red privada, asi que el gateway proxya
+#     a las URLs PUBLICAS de la API y de Keycloak (https://...:443).
+#
+# Sustituye https://piedrazul-web.onrender.com por el dominio real que Render
+# asigne al servicio web si es distinto.
+# ===========================================================================
+
+databases:
+  - name: piedrazul-db
+    databaseName: piedrazul
+    user: piedrazul
+    plan: free # 1 GB. OJO: expira 30 dias despues de crearse.
+    region: oregon
+    postgresMajorVersion: "16"
+
+services:
+  # -------------------------------------------------------------------------
+  # Gateway nginx + Angular (unico origen publico)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-web
+    runtime: docker
+    repo: https://github.com/xSEBDEVx/clinica-piedra-azul.git
+    branch: main
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off" # Los deploys los dispara GitHub Actions.
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Los upstreams son URLs publicas: los free no reciben red privada.
+      - key: BACKEND_SCHEME
+        value: https
+      - key: BACKEND_HOST
+        value: piedrazul-api.onrender.com
+      - key: BACKEND_PORT
+        value: "443"
+      - key: KEYCLOAK_SCHEME
+        value: https
+      - key: KEYCLOAK_HOST
+        value: piedrazul-keycloak.onrender.com
+      - key: KEYCLOAK_PORT
+        value: "443"
+
+  # -------------------------------------------------------------------------
+  # Keycloak 26 (produccion, 512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-keycloak
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./keycloak/Dockerfile
+    dockerContext: ./keycloak
+    healthCheckPath: /realms/piedrazul
+    autoDeployTrigger: "off"
+    maxShutdownDelaySeconds: 120
+    envVars:
+      - key: PORT
+        value: "8080"
+      # URL publica del gateway (sin /auth). El entrypoint agrega /auth.
+      - key: PUBLIC_BASE_URL
+        value: https://piedrazul-web.onrender.com
+      - key: KC_PUBLIC_PATH
+        value: /auth
+      # redirectUris / webOrigins del cliente frontend.
+      - key: FRONTEND_URL
+        value: https://piedrazul-web.onrender.com
+      - key: KC_DB
+        value: postgres
+      - key: KC_DB_URL_HOST
+        fromDatabase:
+          name: piedrazul-db
+          property: host
+      - key: KC_DB_URL_PORT
+        fromDatabase:
+          name: piedrazul-db
+          property: port
+      - key: KC_DB_URL_DATABASE
+        value: keycloak
+      - key: KC_DB_URL_PROPERTIES
+        value: "?sslmode=require"
+      - key: KC_DB_USERNAME
+        fromDatabase:
+          name: piedrazul-db
+          property: user
+      - key: KC_DB_PASSWORD
+        fromDatabase:
+          name: piedrazul-db
+          property: password
+      # Consola de Keycloak (realm master).
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # Password del admin del realm piedrazul (politica: 8+, mayuscula, digito).
+      - key: KEYCLOAK_ADMIN_PASSWORD
+        sync: false
+      # Secreto del cliente service-account que usa el backend.
+      - key: KEYCLOAK_BACKEND_CLIENT_SECRET
+        generateValue: true
+      # Ajustes para caber en 512 MB (verificado: ~360 MB RSS, arranque 31 s).
+      - key: JAVA_OPTS_APPEND
+        value: >-
+          -Xmx220m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m
+          -XX:ActiveProcessorCount=1
+      - key: KC_LOG_LEVEL
+        value: WARN
+      - key: KC_DB_POOL_MIN_SIZE
+        value: "1"
+      - key: KC_DB_POOL_MAX_SIZE
+        value: "5"
+      - key: KC_HTTP_MAX_THREADS
+        value: "32"
+      - key: KC_CACHE_MAX_ENTRIES
+        value: "500"
+      - key: KC_CACHE
+        value: local
+
+  # -------------------------------------------------------------------------
+  # Backend Spring Boot (512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DB_HOST
+        fromDatabase:
+          name: piedrazul-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: piedrazul-db
+          property: port
+      - key: DB_NAME
+        value: piedrazul
+      - key: DB_USER
+        fromDatabase:
+          name: piedrazul-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: piedrazul-db
+          property: password
+      - key: DB_SSLMODE
+        value: require
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: JPA_DDL_AUTO
+        value: update
+      # Claim "iss": la URL publica con la que el navegador llega a Keycloak.
+      - key: KEYCLOAK_ISSUER_URI
+        value: https://piedrazul-web.onrender.com/auth/realms/piedrazul
+      # JWKS por URL publica: los web services free no reciben trafico por
+      # la red privada de Render.
+      - key: KEYCLOAK_JWK_SET_URI
+        value: https://piedrazul-keycloak.onrender.com/realms/piedrazul/protocol/openid-connect/certs
+      # Admin API de Keycloak (crear usuarios al registrar).
+      - key: KEYCLOAK_SERVER_URL
+        value: https://piedrazul-keycloak.onrender.com
+      - key: KEYCLOAK_REALM
+        value: piedrazul
+      - key: KEYCLOAK_ADMIN_CLIENT_ID
+        value: piedrazul-backend
+      # Mismo secreto que genero el servicio de Keycloak: se referencia, no se
+      # copia a mano (evita que Keycloak y API queden desincronizados).
+      - key: KEYCLOAK_ADMIN_CLIENT_SECRET
+        fromService:
+          type: web
+          name: piedrazul-keycloak
+          envVarKey: KEYCLOAK_BACKEND_CLIENT_SECRET
+      # Con el gateway el frontend es mismo origen; se deja por si se separa.
+      - key: APP_CORS_ALLOWED_ORIGINS
+        value: https://piedrazul-web.onrender.com
+      - key: BOOTSTRAP_ADMIN_ENABLED
+        value: "true"
+      - key: BOOTSTRAP_ADMIN_LOGIN
+        value: admin
+      - key: JAVA_TOOL_OPTIONS
+        value: >-
+          -Xmx300m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m
+          -XX:ActiveProcessorCount=1

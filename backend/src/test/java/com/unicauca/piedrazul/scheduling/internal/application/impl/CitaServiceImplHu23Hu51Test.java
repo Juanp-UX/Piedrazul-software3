@@ -133,15 +133,16 @@ class CitaServiceImplHu23Hu51Test {
         assertEquals(2026, r.getAnio());
         assertEquals(4, r.getTotalCitas());
         assertEquals(2, r.getSeries().size());
-        // orden alfabético: Dra. Gomez, Dr. Perez
-        var gomez = r.getSeries().get(0);
-        var perez = r.getSeries().get(1);
-        assertEquals("Dra. Gomez", gomez.getProfesionalNombre());
-        assertEquals(12, gomez.getCitasPorMes().size());
-        assertEquals(1L, gomez.getCitasPorMes().get(2));
+        // orden alfabético por el nombre tal como se guarda: "Dr. Perez" < "Dra. Gomez"
+        var perez = r.getSeries().get(0);
+        var gomez = r.getSeries().get(1);
+        assertEquals("Dr. Perez", perez.getProfesionalNombre());
         assertEquals(2L, perez.getCitasPorMes().get(0));
         assertEquals(1L, perez.getCitasPorMes().get(11));
         assertEquals(3L, perez.getTotal());
+        assertEquals("Dra. Gomez", gomez.getProfesionalNombre());
+        assertEquals(12, gomez.getCitasPorMes().size());
+        assertEquals(1L, gomez.getCitasPorMes().get(2));
     }
 
     @Test
