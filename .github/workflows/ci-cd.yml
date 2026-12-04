@@ -71,6 +71,14 @@ jobs:
           path: backend/target/surefire-reports/
           if-no-files-found: ignore
 
+      - name: Publicar reporte de cobertura (JaCoCo)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: backend/target/site/jacoco/
+          if-no-files-found: ignore
+
   # -------------------------------------------------------------------------
   # 2) Valida que la imagen Docker del backend se construye (mismo Dockerfile
   #    que usa Render).
