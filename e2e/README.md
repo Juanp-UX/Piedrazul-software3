@@ -16,3 +16,10 @@ npx playwright install chromium
 npm test
 ```
 Variables opcionales: `FRONT_URL`, `API_URL`, `KEYCLOAK_URL`, `ADMIN_USER`, `ADMIN_PASS`.
+
+## Prueba de sistema (`tests/sistema.spec.ts`)
+12 casos de caja negra por HTTP (seguridad por roles, validaciones de registro y reglas de agendamiento).
+No necesita el frontend: solo Postgres, Keycloak y backend.
+```
+npx playwright test sistema.spec.ts
+```
