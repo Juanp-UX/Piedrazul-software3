@@ -14,8 +14,14 @@
 #   * Los web services free no reciben red privada, asi que el gateway proxya
 #     a las URLs PUBLICAS de la API y de Keycloak (https://...:443).
 #
-# Sustituye https://piedrazul-web.onrender.com por el dominio real que Render
-# asigne al servicio web si es distinto.
+# OJO con las URLs: Render asigna un sufijo aleatorio al subdominio publico
+# cuando el nombre ya esta ocupado. En este despliegue:
+#   gateway:  https://piedrazul-web-ssps.onrender.com
+#   API:      https://piedrazul-api-l42o.onrender.com
+#   Keycloak: https://piedrazul-keycloak-y2n7.onrender.com
+# (https://piedrazul-web.onrender.com pertenece a otro proyecto.)
+# Si se recrea un servicio, actualiza estas URLs, render.yaml y las variables
+# de GitHub (WEB_URL, API_URL, KC_URL) usadas por keep-warm.yml.
 #
 # NO agregar maxShutdownDelaySeconds: Render lo rechaza en el plan free
 # ("max shutdown delay is not supported for free tier services").
@@ -53,13 +59,13 @@ services:
       - key: BACKEND_SCHEME
         value: https
       - key: BACKEND_HOST
-        value: piedrazul-api.onrender.com
+        value: piedrazul-api-l42o.onrender.com
       - key: BACKEND_PORT
         value: "443"
       - key: KEYCLOAK_SCHEME
         value: https
       - key: KEYCLOAK_HOST
-        value: piedrazul-keycloak.onrender.com
+        value: piedrazul-keycloak-y2n7.onrender.com
       - key: KEYCLOAK_PORT
         value: "443"
 
@@ -80,12 +86,12 @@ services:
         value: "8080"
       # URL publica del gateway (sin /auth). El entrypoint agrega /auth.
       - key: PUBLIC_BASE_URL
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: KC_PUBLIC_PATH
         value: /auth
       # redirectUris / webOrigins del cliente frontend.
       - key: FRONTEND_URL
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: KC_DB
         value: postgres
       - key: KC_DB_URL_HOST
@@ -178,14 +184,14 @@ services:
         value: update
       # Claim "iss": la URL publica con la que el navegador llega a Keycloak.
       - key: KEYCLOAK_ISSUER_URI
-        value: https://piedrazul-web.onrender.com/auth/realms/piedrazul
+        value: https://piedrazul-web-ssps.onrender.com/auth/realms/piedrazul
       # JWKS por URL publica: los web services free no reciben trafico por
       # la red privada de Render.
       - key: KEYCLOAK_JWK_SET_URI
-        value: https://piedrazul-keycloak.onrender.com/realms/piedrazul/protocol/openid-connect/certs
+        value: https://piedrazul-keycloak-y2n7.onrender.com/realms/piedrazul/protocol/openid-connect/certs
       # Admin API de Keycloak (crear usuarios al registrar).
       - key: KEYCLOAK_SERVER_URL
-        value: https://piedrazul-keycloak.onrender.com
+        value: https://piedrazul-keycloak-y2n7.onrender.com
       - key: KEYCLOAK_REALM
         value: piedrazul
       - key: KEYCLOAK_ADMIN_CLIENT_ID
@@ -199,7 +205,7 @@ services:
           envVarKey: KEYCLOAK_BACKEND_CLIENT_SECRET
       # Con el gateway el frontend es mismo origen; se deja por si se separa.
       - key: APP_CORS_ALLOWED_ORIGINS
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: BOOTSTRAP_ADMIN_ENABLED
         value: "true"
       - key: BOOTSTRAP_ADMIN_LOGIN

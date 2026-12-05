@@ -28,9 +28,13 @@ jobs:
     steps:
       - name: Calentar gateway, API y Keycloak
         env:
-          WEB_URL: https://piedrazul-web.onrender.com
-          API_URL: https://piedrazul-api.onrender.com
-          KC_URL: https://piedrazul-keycloak.onrender.com
+          # URLs reales: Render asigno sufijos aleatorios porque los nombres
+          # sin sufijo ya estaban ocupados por otros despliegues.
+          # Se pueden sobreescribir con Repository variables (Settings > Secrets
+          # and variables > Actions > Variables): WEB_URL, API_URL, KC_URL.
+          WEB_URL: ${{ vars.WEB_URL || 'https://piedrazul-web-ssps.onrender.com' }}
+          API_URL: ${{ vars.API_URL || 'https://piedrazul-api-l42o.onrender.com' }}
+          KC_URL: ${{ vars.KC_URL || 'https://piedrazul-keycloak-y2n7.onrender.com' }}
         run: |
           # Primero el gateway: su primer request tambien despierta nginx.
           for u in "$WEB_URL/healthz" "$API_URL/actuator/health" "$KC_URL/realms/piedrazul"; do
