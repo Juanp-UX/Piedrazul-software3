@@ -1,0 +1,16 @@
+# Grafana sustituye ${VAR} al leer los ficheros de provisioning. PROMETHEUS_URL
+# la inyecta Render desde el servicio piedrazul-prometheus (RENDER_EXTERNAL_URL),
+# asi no hay que copiar a mano la URL con sufijo aleatorio.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: piedrazul-prometheus
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 30s
+      httpMethod: POST

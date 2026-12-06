@@ -6,11 +6,14 @@
 #   - Keycloak 26 (512 MB, heap fijo)
 #   - Backend Spring Boot (512 MB)
 #   - Gateway nginx + Angular (512 MB)
+#   - Prometheus (512 MB, TSDB efimero en /tmp)
+#   - Grafana (512 MB, datasource + dashboard horneados)
 #
 # POR QUE CABE EN FREE TIER (ver README):
 #   * 750 horas de instancia gratis al mes por workspace.
-#     3 servicios 24/7 x 5 dias = 360 h  -> sobra margen.
-#     (3 servicios 24/7 durante un mes serian 2160 h: no cabria.)
+#     5 servicios 24/7 x 3 dias = 360 h  -> sobra margen.
+#     (5 servicios 24/7 durante un mes serian 3650 h: no cabria.)
+#     Borrar Prometheus y Grafana al terminar la demo.
 #   * Los web services free no reciben red privada, asi que el gateway proxya
 #     a las URLs PUBLICAS de la API y de Keycloak (https://...:443).
 #
@@ -214,3 +217,64 @@ services:
         value: >-
           -Xmx300m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m
           -XX:ActiveProcessorCount=1
+
+  # -------------------------------------------------------------------------
+  # Prometheus (demo de observabilidad, 512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-prometheus
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./monitoring/prometheus/Dockerfile
+    dockerContext: ./monitoring/prometheus
+    healthCheckPath: /-/healthy
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "9090"
+
+  # -------------------------------------------------------------------------
+  # Grafana (demo de observabilidad, 512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-grafana
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./monitoring/grafana/Dockerfile
+    dockerContext: ./monitoring/grafana
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: GF_SERVER_HTTP_PORT
+        value: "3000"
+      # La URL del servicio Prometheus se toma de Render en cada sync, asi no
+      # hay que copiar a mano el sufijo aleatorio del subdominio.
+      - key: PROMETHEUS_URL
+        fromService:
+          type: web
+          name: piedrazul-prometheus
+          envVarKey: RENDER_EXTERNAL_URL
+      # Password del admin de Grafana. Se pide al sincronizar el Blueprint.
+      - key: GF_SECURITY_ADMIN_PASSWORD
+        sync: false
+      # Acceso anonimo de solo lectura para que los clientes no hagan login.
+      - key: GF_AUTH_ANONYMOUS_ENABLED
+        value: "true"
+      - key: GF_AUTH_ANONYMOUS_ORG_ROLE
+        value: "Viewer"
+      - key: GF_USERS_ALLOW_SIGN_UP
+        value: "false"
+      # Dashboard de inicio para usuarios anonimos.
+      - key: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+        value: /var/lib/grafana/dashboards/piedrazul-api.json
+      # Menos trabajo de fondo en 0.1 CPU.
+      - key: GF_ANALYTICS_REPORTING_ENABLED
+        value: "false"
+      - key: GF_ANALYTICS_CHECK_FOR_UPDATES
+        value: "false"
+      - key: GF_NEWS_NEWS_FEED_ENABLED
+        value: "false"
