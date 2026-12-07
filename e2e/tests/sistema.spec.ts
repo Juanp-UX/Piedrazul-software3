@@ -18,10 +18,10 @@ const API = API_BASE.endsWith('/api')
 const HEALTH = process.env.HEALTH_URL ?? 'http://localhost:8080/actuator/health';
 const KEYCLOAK = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
 const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS ?? 'Admin12345';
+const ADMIN_PASS = process.env.ADMIN_PASS ?? 'PiedrazulS320262';
 
 const sufijo = Date.now().toString().slice(-8);
-const PASS = 'Paciente123';
+const PASS = 'Paciente12345';
 
 let http: APIRequestContext;
 let adminAuth: Record<string, string>;
