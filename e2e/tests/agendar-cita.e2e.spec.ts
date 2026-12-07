@@ -20,6 +20,7 @@ const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASS ?? 'PiedrazulS320262';
 
 const sufijo = Date.now().toString().slice(-8);
+let medicoId: number;
 let medicoNombre: string;
 const paciente = {
   nombre: `Paciente E2E ${sufijo}`,
@@ -59,6 +60,7 @@ test.beforeAll(async () => {
     expect(disponibilidadRes.ok(), `consultar disponibilidad del médico ${profesional.id}`).toBeTruthy();
     const disponibilidad: unknown[] = await disponibilidadRes.json();
     if (disponibilidad.length > 0) {
+      medicoId = profesional.id;
       medicoNombre = profesional.nombreCompleto;
       break;
     }
@@ -107,10 +109,9 @@ test('paciente se registra, inicia sesión y agenda una cita', async ({ page }) 
   await page.goto(`${FRONT}/agendar-cita`);
   await expect(page.getByRole('heading', { name: 'Agendar cita médica' })).toBeVisible();
 
-  // El texto de la opción es "Nombre — Especialidad", por eso se busca por contenido.
-  const opcion = page.locator('#profesionalId option', { hasText: medicoNombre });
+  const opcion = page.locator(`#profesionalId option[value="${medicoId}"]`);
   await expect(opcion).toHaveCount(1, { timeout: 10_000 });
-  await page.selectOption('#profesionalId', (await opcion.getAttribute('value'))!);
+  await page.selectOption('#profesionalId', String(medicoId));
   await elegirFechaConHorarios(page);
   await page.locator('#franja').selectOption({ index: 1 });
   await expect(page.getByText('Resumen de tu cita')).toBeVisible();
@@ -120,5 +121,5 @@ test('paciente se registra, inicia sesión y agenda una cita', async ({ page }) 
   await expect(page.getByRole('heading', { name: '¡Cita agendada con éxito!' })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.getByText(medicoNombre)).toBeVisible();
+  await expect(page.locator('.confirmacionCita dd').first()).toHaveText(medicoNombre);
 });
