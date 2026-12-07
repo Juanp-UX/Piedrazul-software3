@@ -46,8 +46,10 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Health check de Render; no expone información sensible.
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // Health check de Render y metricas para Prometheus.
+                        // /actuator/prometheus queda publico SOLO para la demo.
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/actuator/info", "/actuator/prometheus").permitAll()
                         // Único endpoint público: el autorregistro de pacientes.
                         .requestMatchers(HttpMethod.POST, "/api/users/registro/paciente").permitAll()
                         // Crear otros usuarios (administrador, profesional...) es una

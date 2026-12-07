@@ -6,10 +6,10 @@
 # el claim "iss" de los tokens y con lo que el backend valida.
 #
 #   Caso A (recomendado en free tier): Keycloak publico directo
-#       KC_HOSTNAME=https://piedrazul-keycloak.onrender.com
+#       KC_HOSTNAME=https://piedrazul-keycloak-y2n7.onrender.com
 #
 #   Caso B (gateway nginx, requiere servicio extra): Keycloak detras de /auth
-#       PUBLIC_BASE_URL=https://piedrazul-web.onrender.com
+#       PUBLIC_BASE_URL=https://piedrazul-web-ssps.onrender.com
 #       KC_PUBLIC_PATH=/auth
 #
 # Si no se define KC_HOSTNAME se calcula PUBLIC_BASE_URL + KC_PUBLIC_PATH.
@@ -19,7 +19,7 @@ set -eu
 if [ -z "${KC_HOSTNAME:-}" ]; then
   if [ -z "${PUBLIC_BASE_URL:-}" ]; then
     echo "ERROR: define KC_HOSTNAME o PUBLIC_BASE_URL." >&2
-    echo "Ejemplo: KC_HOSTNAME=https://piedrazul-keycloak.onrender.com" >&2
+    echo "Ejemplo: KC_HOSTNAME=https://piedrazul-keycloak-y2n7.onrender.com" >&2
     exit 1
   fi
   KC_HOSTNAME="${PUBLIC_BASE_URL%/}${KC_PUBLIC_PATH:-}"

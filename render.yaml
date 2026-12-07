@@ -6,16 +6,25 @@
 #   - Keycloak 26 (512 MB, heap fijo)
 #   - Backend Spring Boot (512 MB)
 #   - Gateway nginx + Angular (512 MB)
+#   - Prometheus (512 MB, TSDB efimero en /tmp)
+#   - Grafana (512 MB, datasource + dashboard horneados)
 #
 # POR QUE CABE EN FREE TIER (ver README):
 #   * 750 horas de instancia gratis al mes por workspace.
-#     3 servicios 24/7 x 5 dias = 360 h  -> sobra margen.
-#     (3 servicios 24/7 durante un mes serian 2160 h: no cabria.)
+#     5 servicios 24/7 x 3 dias = 360 h  -> sobra margen.
+#     (5 servicios 24/7 durante un mes serian 3650 h: no cabria.)
+#     Borrar Prometheus y Grafana al terminar la demo.
 #   * Los web services free no reciben red privada, asi que el gateway proxya
 #     a las URLs PUBLICAS de la API y de Keycloak (https://...:443).
 #
-# Sustituye https://piedrazul-web.onrender.com por el dominio real que Render
-# asigne al servicio web si es distinto.
+# OJO con las URLs: Render asigna un sufijo aleatorio al subdominio publico
+# cuando el nombre ya esta ocupado. En este despliegue:
+#   gateway:  https://piedrazul-web-ssps.onrender.com
+#   API:      https://piedrazul-api-l42o.onrender.com
+#   Keycloak: https://piedrazul-keycloak-y2n7.onrender.com
+# (https://piedrazul-web.onrender.com pertenece a otro proyecto.)
+# Si se recrea un servicio, actualiza estas URLs, render.yaml y las variables
+# de GitHub (WEB_URL, API_URL, KC_URL) usadas por keep-warm.yml.
 #
 # NO agregar maxShutdownDelaySeconds: Render lo rechaza en el plan free
 # ("max shutdown delay is not supported for free tier services").
@@ -53,13 +62,13 @@ services:
       - key: BACKEND_SCHEME
         value: https
       - key: BACKEND_HOST
-        value: piedrazul-api.onrender.com
+        value: piedrazul-api-l42o.onrender.com
       - key: BACKEND_PORT
         value: "443"
       - key: KEYCLOAK_SCHEME
         value: https
       - key: KEYCLOAK_HOST
-        value: piedrazul-keycloak.onrender.com
+        value: piedrazul-keycloak-y2n7.onrender.com
       - key: KEYCLOAK_PORT
         value: "443"
 
@@ -80,12 +89,12 @@ services:
         value: "8080"
       # URL publica del gateway (sin /auth). El entrypoint agrega /auth.
       - key: PUBLIC_BASE_URL
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: KC_PUBLIC_PATH
         value: /auth
       # redirectUris / webOrigins del cliente frontend.
       - key: FRONTEND_URL
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: KC_DB
         value: postgres
       - key: KC_DB_URL_HOST
@@ -178,14 +187,14 @@ services:
         value: update
       # Claim "iss": la URL publica con la que el navegador llega a Keycloak.
       - key: KEYCLOAK_ISSUER_URI
-        value: https://piedrazul-web.onrender.com/auth/realms/piedrazul
+        value: https://piedrazul-web-ssps.onrender.com/auth/realms/piedrazul
       # JWKS por URL publica: los web services free no reciben trafico por
       # la red privada de Render.
       - key: KEYCLOAK_JWK_SET_URI
-        value: https://piedrazul-keycloak.onrender.com/realms/piedrazul/protocol/openid-connect/certs
+        value: https://piedrazul-keycloak-y2n7.onrender.com/realms/piedrazul/protocol/openid-connect/certs
       # Admin API de Keycloak (crear usuarios al registrar).
       - key: KEYCLOAK_SERVER_URL
-        value: https://piedrazul-keycloak.onrender.com
+        value: https://piedrazul-keycloak-y2n7.onrender.com
       - key: KEYCLOAK_REALM
         value: piedrazul
       - key: KEYCLOAK_ADMIN_CLIENT_ID
@@ -199,7 +208,7 @@ services:
           envVarKey: KEYCLOAK_BACKEND_CLIENT_SECRET
       # Con el gateway el frontend es mismo origen; se deja por si se separa.
       - key: APP_CORS_ALLOWED_ORIGINS
-        value: https://piedrazul-web.onrender.com
+        value: https://piedrazul-web-ssps.onrender.com
       - key: BOOTSTRAP_ADMIN_ENABLED
         value: "true"
       - key: BOOTSTRAP_ADMIN_LOGIN
@@ -208,3 +217,64 @@ services:
         value: >-
           -Xmx300m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m
           -XX:ActiveProcessorCount=1
+
+  # -------------------------------------------------------------------------
+  # Prometheus (demo de observabilidad, 512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-prometheus
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./monitoring/prometheus/Dockerfile
+    dockerContext: ./monitoring/prometheus
+    healthCheckPath: /-/healthy
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "9090"
+
+  # -------------------------------------------------------------------------
+  # Grafana (demo de observabilidad, 512 MB)
+  # -------------------------------------------------------------------------
+  - type: web
+    name: piedrazul-grafana
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./monitoring/grafana/Dockerfile
+    dockerContext: ./monitoring/grafana
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: GF_SERVER_HTTP_PORT
+        value: "3000"
+      # La URL del servicio Prometheus se toma de Render en cada sync, asi no
+      # hay que copiar a mano el sufijo aleatorio del subdominio.
+      - key: PROMETHEUS_URL
+        fromService:
+          type: web
+          name: piedrazul-prometheus
+          envVarKey: RENDER_EXTERNAL_URL
+      # Password del admin de Grafana. Se pide al sincronizar el Blueprint.
+      - key: GF_SECURITY_ADMIN_PASSWORD
+        sync: false
+      # Acceso anonimo de solo lectura para que los clientes no hagan login.
+      - key: GF_AUTH_ANONYMOUS_ENABLED
+        value: "true"
+      - key: GF_AUTH_ANONYMOUS_ORG_ROLE
+        value: "Viewer"
+      - key: GF_USERS_ALLOW_SIGN_UP
+        value: "false"
+      # Dashboard de inicio para usuarios anonimos.
+      - key: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+        value: /var/lib/grafana/dashboards/piedrazul-api.json
+      # Menos trabajo de fondo en 0.1 CPU.
+      - key: GF_ANALYTICS_REPORTING_ENABLED
+        value: "false"
+      - key: GF_ANALYTICS_CHECK_FOR_UPDATES
+        value: "false"
+      - key: GF_NEWS_NEWS_FEED_ENABLED
+        value: "false"

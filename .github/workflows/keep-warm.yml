@@ -1,19 +1,18 @@
 name: Keep warm (free tier)
 
 # Render apaga los web services free tras 15 min sin trafico. Este workflow
-# mantiene los TRES servicios despiertos solo en horario de uso para que la
-# demo no pague arranques en frio (~30-60 s Keycloak, ~40 s API).
+# mantiene los servicios despiertos para que la demo no pague arranques en frio
+# (~30-60 s Keycloak, ~40 s API, ~30 s Grafana).
 #
-#   13:00-23:59 UTC = 08:00-18:59 hora de Colombia (UTC-5), lun-vie.
-#
-# Con la estrategia de 3-5 dias las 750 h/mes sobran incluso 24/7, asi que
-# este workflow es comodidad, no una necesidad para caber en el free tier.
-# Si dejas los servicios creados mas de una semana, desactivalo: 3 servicios
-# despiertos 11 h/dia durante un mes completo consumen ~726 h de 750 h.
+# Durante la demo (~3 dias) se corre 24/7: 5 servicios x 72 h = 360 h de las
+# 750 h/mes del free tier. Borrar Prometheus y Grafana al terminar.
+# Si el proyecto queda vivo mas de una semana, volver al cron 13-23 UTC
+# (`*/10 13-23 * * 1-5`): 5 servicios x 11 h/dia durante un mes se acercan al
+# limite de 750 h.
 
 on:
   schedule:
-    - cron: "*/10 13-23 * * 1-5"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -26,14 +25,21 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Calentar gateway, API y Keycloak
+      - name: Calentar gateway, API, Keycloak, Prometheus y Grafana
         env:
-          WEB_URL: https://piedrazul-web.onrender.com
-          API_URL: https://piedrazul-api.onrender.com
-          KC_URL: https://piedrazul-keycloak.onrender.com
+          # URLs reales: Render asigno sufijos aleatorios porque los nombres
+          # sin sufijo ya estaban ocupados por otros despliegues.
+          # Se pueden sobreescribir con Repository variables (Settings > Secrets
+          # and variables > Actions > Variables): WEB_URL, API_URL, KC_URL,
+          # PROM_URL, GRAF_URL.
+          WEB_URL: ${{ vars.WEB_URL || 'https://piedrazul-web-ssps.onrender.com' }}
+          API_URL: ${{ vars.API_URL || 'https://piedrazul-api-l42o.onrender.com' }}
+          KC_URL: ${{ vars.KC_URL || 'https://piedrazul-keycloak-y2n7.onrender.com' }}
+          PROM_URL: ${{ vars.PROM_URL || 'https://piedrazul-prometheus.onrender.com' }}
+          GRAF_URL: ${{ vars.GRAF_URL || 'https://piedrazul-grafana.onrender.com' }}
         run: |
           # Primero el gateway: su primer request tambien despierta nginx.
-          for u in "$WEB_URL/healthz" "$API_URL/actuator/health" "$KC_URL/realms/piedrazul"; do
+          for u in "$WEB_URL/healthz" "$API_URL/actuator/health" "$KC_URL/realms/piedrazul" "$PROM_URL/-/healthy" "$GRAF_URL/api/health"; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$u" || echo 000)
             echo "$u -> $code"
           done
