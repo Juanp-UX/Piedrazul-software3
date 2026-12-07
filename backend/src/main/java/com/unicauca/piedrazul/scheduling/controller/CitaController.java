@@ -9,6 +9,7 @@ import com.unicauca.piedrazul.scheduling.internal.domain.entity.enums.EstadoCita
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
@@ -51,7 +52,7 @@ public class CitaController {
     @PreAuthorize("hasAnyRole('AGENDADOR','ADMINISTRADOR') "
             + "or (hasRole('PACIENTE') and #dto.pacienteId == authentication.principal)")
     public ResponseEntity<CitaDTO> agendar(@RequestBody CitaDTO dto) {
-        return ResponseEntity.ok(agendamientoFacade.agendarCita(dto));
+        return ResponseEntity.status(HttpStatus.CREATED).body(agendamientoFacade.agendarCita(dto));
     }
 
     // ── Consultas ─────────────────────────────────────────────────────────────

@@ -22,8 +22,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -62,6 +64,23 @@ class CitaControllerTest {
                 .fechaHora(ZonedDateTime.now())
                 .estado(EstadoCita.programada)
                 .build();
+    }
+
+    @Test
+    void agendar_pacientePropio_retornaCreated() throws Exception {
+        given(agendamientoFacade.agendarCita(any())).willReturn(citaDTO(1L));
+
+        mockMvc.perform(post("/api/scheduling/citas")
+                        .with(JwtAuthTestUtils.comoPaciente(5L))
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "pacienteId": 5,
+                                  "profesionalId": 10,
+                                  "fechaHora": "2026-12-07T09:00:00-05:00"
+                                }
+                                """))
+                .andExpect(status().isCreated());
     }
 
     // ── listarPorPaciente: IDOR corregido ───────────────────────────────
