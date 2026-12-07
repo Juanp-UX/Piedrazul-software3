@@ -20,10 +20,7 @@ const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASS ?? 'PiedrazulS320262';
 
 const sufijo = Date.now().toString().slice(-8);
-const medico = {
-  nombre: `Dr. E2E ${sufijo}`,
-  login: `medico${sufijo}`,
-};
+let medicoNombre: string;
 const paciente = {
   nombre: `Paciente E2E ${sufijo}`,
   cedula: `9${sufijo}`,
@@ -33,7 +30,7 @@ const paciente = {
   password: 'Paciente123',
 };
 
-/** Precondición: el sistema no trae médicos, así que el admin crea uno por API. */
+/** Selecciona un médico existente con disponibilidad configurada. */
 test.beforeAll(async () => {
   const ctx = await request.newContext();
 
@@ -49,35 +46,25 @@ test.beforeAll(async () => {
   const { access_token } = await tokenRes.json();
   const headers = { Authorization: `Bearer ${access_token}` };
 
-  const espRes = await ctx.get(`${API}/users/especialidades`, { headers });
-  expect(espRes.ok(), 'listar especialidades').toBeTruthy();
-  const especialidades = await espRes.json();
-  expect(especialidades.length, 'debe existir al menos una especialidad').toBeGreaterThan(0);
-  const especialidad = especialidades[0].nombre ?? especialidades[0];
+  const medicosRes = await ctx.get(`${API}/users/profesionales`, { headers });
+  expect(medicosRes.ok(), 'listar profesionales').toBeTruthy();
+  const profesionales: Array<{ id: number; nombreCompleto: string; tipo: string }> =
+    await medicosRes.json();
 
-  // Al crear el profesional, el backend le genera disponibilidad lun-vie 7:00-14:00.
-  const medRes = await ctx.post(`${API}/users/registro/profesional`, {
-    headers,
-    data: {
-      usuario: {
-        nombreCompleto: medico.nombre,
-        login: medico.login,
-        password: 'Medico12345',
-        rol: 'profesional',
-      },
-      profesional: {
-        nombreCompleto: medico.nombre,
-        tipo: 'medico',
-        especialidadNombre: especialidad,
-        licenciaProfesional: `LIC${sufijo}`,
-        duracionCitaMinutos: 30,
-      },
-    },
-  });
-  expect(medRes.status(), `crear médico: ${await medRes.text()}`).toBe(201);
+  for (const profesional of profesionales.filter(({ tipo }) => tipo === 'medico')) {
+    const disponibilidadRes = await ctx.get(
+      `${API}/scheduling/disponibilidad/profesional/${profesional.id}`,
+      { headers },
+    );
+    expect(disponibilidadRes.ok(), `consultar disponibilidad del médico ${profesional.id}`).toBeTruthy();
+    const disponibilidad: unknown[] = await disponibilidadRes.json();
+    if (disponibilidad.length > 0) {
+      medicoNombre = profesional.nombreCompleto;
+      break;
+    }
+  }
 
-  // El listener de disponibilidad es asíncrono: damos un margen corto.
-  await new Promise((r) => setTimeout(r, 2000));
+  expect(medicoNombre, 'debe existir un médico activo con disponibilidad configurada').toBeTruthy();
   await ctx.dispose();
 });
 
@@ -121,7 +108,7 @@ test('paciente se registra, inicia sesión y agenda una cita', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Agendar cita médica' })).toBeVisible();
 
   // El texto de la opción es "Nombre — Especialidad", por eso se busca por contenido.
-  const opcion = page.locator('#profesionalId option', { hasText: medico.nombre });
+  const opcion = page.locator('#profesionalId option', { hasText: medicoNombre });
   await expect(opcion).toHaveCount(1, { timeout: 10_000 });
   await page.selectOption('#profesionalId', (await opcion.getAttribute('value'))!);
   await elegirFechaConHorarios(page);
@@ -133,5 +120,5 @@ test('paciente se registra, inicia sesión y agenda una cita', async ({ page }) 
   await expect(page.getByRole('heading', { name: '¡Cita agendada con éxito!' })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.getByText(medico.nombre)).toBeVisible();
+  await expect(page.getByText(medicoNombre)).toBeVisible();
 });
