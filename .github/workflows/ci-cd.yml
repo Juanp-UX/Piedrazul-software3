@@ -219,6 +219,38 @@ jobs:
           test -n "$KEYCLOAK_URL" || { echo "Configura la variable de repositorio KC_URL"; exit 1; }
           test -n "$ADMIN_PASS" || { echo "Configura el secreto ADMIN_PASS"; exit 1; }
 
+      - name: Esperar servicios E2E (Render)
+        env:
+          FRONT_URL: ${{ vars.WEB_URL }}
+          API_URL: ${{ vars.API_URL }}
+          KEYCLOAK_URL: ${{ vars.KC_URL }}
+        run: |
+          wait_for_service() {
+            name="$1"
+            url="$2"
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --connect-timeout 10 --max-time 10 "$url" >/dev/null 2>&1; then
+                echo "$name está disponible"
+                return 0
+              fi
+              echo "Esperando $name ($attempt/12)"
+              sleep 10
+            done
+
+            echo "::error::$name no estuvo disponible: $url"
+            curl --fail --show-error --connect-timeout 10 --max-time 10 "$url" -o /dev/null || true
+            return 1
+          }
+
+          FRONT_BASE="${FRONT_URL%/}"
+          API_BASE="${API_URL%/}"
+          API_BASE="${API_BASE%/api}"
+          KEYCLOAK_BASE="${KEYCLOAK_URL%/}"
+
+          wait_for_service "Keycloak" "$KEYCLOAK_BASE/realms/piedrazul/.well-known/openid-configuration"
+          wait_for_service "API" "$API_BASE/actuator/health"
+          wait_for_service "gateway" "$FRONT_BASE/healthz"
+
       - name: Instalar dependencias E2E
         working-directory: e2e
         run: npm ci
