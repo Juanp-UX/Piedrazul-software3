@@ -20,8 +20,8 @@ const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASS ?? 'PiedrazulS320262';
 
 const sufijo = Date.now().toString().slice(-8);
-let medicoId: number;
 let medicoNombre: string;
+let medicoOpcion: string;
 const paciente = {
   nombre: `Paciente E2E ${sufijo}`,
   cedula: `9${sufijo}`,
@@ -49,8 +49,12 @@ test.beforeAll(async () => {
 
   const medicosRes = await ctx.get(`${API}/users/profesionales`, { headers });
   expect(medicosRes.ok(), 'listar profesionales').toBeTruthy();
-  const profesionales: Array<{ id: number; nombreCompleto: string; tipo: string }> =
-    await medicosRes.json();
+  const profesionales: Array<{
+    id: number;
+    nombreCompleto: string;
+    especialidadNombre: string;
+    tipo: string;
+  }> = await medicosRes.json();
 
   for (const profesional of profesionales.filter(({ tipo }) => tipo === 'medico')) {
     const disponibilidadRes = await ctx.get(
@@ -60,8 +64,8 @@ test.beforeAll(async () => {
     expect(disponibilidadRes.ok(), `consultar disponibilidad del médico ${profesional.id}`).toBeTruthy();
     const disponibilidad: unknown[] = await disponibilidadRes.json();
     if (disponibilidad.length > 0) {
-      medicoId = profesional.id;
       medicoNombre = profesional.nombreCompleto;
+      medicoOpcion = `${profesional.nombreCompleto} — ${profesional.especialidadNombre}`;
       break;
     }
   }
@@ -109,9 +113,9 @@ test('paciente se registra, inicia sesión y agenda una cita', async ({ page }) 
   await page.goto(`${FRONT}/agendar-cita`);
   await expect(page.getByRole('heading', { name: 'Agendar cita médica' })).toBeVisible();
 
-  const opcion = page.locator(`#profesionalId option[value="${medicoId}"]`);
+  const opcion = page.getByRole('option', { name: medicoOpcion, exact: true });
   await expect(opcion).toHaveCount(1, { timeout: 10_000 });
-  await page.selectOption('#profesionalId', String(medicoId));
+  await page.selectOption('#profesionalId', { label: medicoOpcion });
   await elegirFechaConHorarios(page);
   await page.locator('#franja').selectOption({ index: 1 });
   await expect(page.getByText('Resumen de tu cita')).toBeVisible();
