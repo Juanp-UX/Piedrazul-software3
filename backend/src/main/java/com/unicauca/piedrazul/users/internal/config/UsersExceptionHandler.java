@@ -7,6 +7,8 @@ import com.unicauca.piedrazul.users.internal.domain.exceptions.PacienteNoEncontr
 import com.unicauca.piedrazul.users.internal.domain.exceptions.UsuarioNoEncontradoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * para mostrar "Este correo ya está registrado", pero nunca lo recibía.
  */
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class UsersExceptionHandler {
 
     @ExceptionHandler(LoginDuplicadoException.class)

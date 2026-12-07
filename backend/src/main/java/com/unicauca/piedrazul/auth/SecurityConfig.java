@@ -43,6 +43,14 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .headers(headers -> headers
+                        // Previene Clickjacking bloqueando que la API se incruste en iframes
+                        .frameOptions(frame -> frame.deny())
+                        // Configura las Políticas de Seguridad de Contenido (CSP)
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; script-src 'self'"))
+                        // Habilita explícitamente X-Content-Type-Options: nosniff
+                        .contentTypeOptions(contentType -> {})
+                )
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

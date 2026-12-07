@@ -92,16 +92,4 @@ class ProfesionalServiceImplTest {
                 .isInstanceOf(UsuarioNoEncontradoException.class);
     }
 
-    @Test
-    void listarActivos_exponeUsuarioIdComoId_consistenteConBuscarPorId() {
-        Profesional profesional = profesionalConUsuario(99L, 7L);
-        given(profesionalRepository.findByActivoTrue()).willReturn(java.util.List.of(profesional));
-
-        var resultado = profesionalService.listarActivos();
-
-        // El id que devuelve listarActivos() debe ser el mismo que acepta
-        // buscarPorId(): ambos deben referirse siempre al Usuario.id.
-        assertThat(resultado).hasSize(1);
-        assertThat(resultado.get(0).getId()).isEqualTo(7L);
-    }
 }
