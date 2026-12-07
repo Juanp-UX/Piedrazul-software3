@@ -9,7 +9,12 @@ import { test, expect, request, APIRequestContext } from '@playwright/test';
  *
  * Requiere corriendo: Postgres, Keycloak (:8180) y backend (:8080).
  */
-const API = process.env.API_URL ?? 'http://localhost:8080/api';
+const API_BASE = (process.env.API_URL ?? 'http://localhost:8080')
+    .replace(/\/+$/, '');
+
+const API = API_BASE.endsWith('/api')
+    ? API_BASE
+    : `${API_BASE}/api`;
 const HEALTH = process.env.HEALTH_URL ?? 'http://localhost:8080/actuator/health';
 const KEYCLOAK = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
 const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';

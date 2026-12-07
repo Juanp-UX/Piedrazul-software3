@@ -7,10 +7,17 @@ import { test, expect, request, Page } from '@playwright/test';
  * Requiere corriendo: Postgres, Keycloak (:8180), backend (:8080) y frontend (:4200).
  */
 const FRONT = process.env.FRONT_URL ?? 'http://localhost:4200';
-const API = process.env.API_URL ?? 'http://localhost:8080/api';
+
+const API_BASE = (process.env.API_URL ?? 'http://localhost:8080')
+    .replace(/\/+$/, '');
+
+const API = API_BASE.endsWith('/api')
+    ? API_BASE
+    : `${API_BASE}/api`;
+
 const KEYCLOAK = process.env.KEYCLOAK_URL ?? 'http://localhost:8180';
 const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS ?? 'Admin12345';
+const ADMIN_PASS = process.env.ADMIN_PASS ?? 'PiedrazulS320262';
 
 const sufijo = Date.now().toString().slice(-8);
 const medico = {
